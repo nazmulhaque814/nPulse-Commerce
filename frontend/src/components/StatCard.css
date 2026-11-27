@@ -1,0 +1,133 @@
+
+.stat-card {
+  position: relative;
+  min-width: 0;
+  padding: 24px 22px;
+  overflow: hidden;
+  background: linear-gradient(145deg, #ffffff 0%, #fcfbff 100%);
+  border: 1px solid #e9e8f5;
+  border-radius: 16px;
+  box-shadow: 0 3px 10px rgba(37, 41, 65, 0.025);
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    border-color 0.22s ease;
+}
+
+.stat-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stat-card-title {
+  min-width: 0;
+  color: #7c8198;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.stat-card-icon {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 13px;
+  background: #efeeff;
+  color: #635bff;
+  font-size: 20px;
+  transition:
+    transform 0.22s ease,
+    background 0.22s ease;
+}
+
+.stat-card-value {
+  margin: 22px 0 12px;
+  color: #252941;
+  font-size: clamp(21px, 2vw, 28px);
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+}
+
+.stat-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.stat-card-change {
+  color: #0b9b72;
+  font-weight: 700;
+}
+
+.stat-card-muted {
+  color: #9296a9;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stat-card:hover {
+    transform: translateY(-4px);
+    border-color: #d9d5ff;
+    box-shadow: 0 12px 28px rgba(68, 57, 160, 0.09);
+  }
+
+  .stat-card:hover .stat-card-icon {
+    transform: scale(1.06);
+    background: #e8e5ff;
+  }
+}
+
+@media (max-width: 700px) {
+  .stat-card {
+    padding: 18px 16px;
+    border-radius: 14px;
+  }
+
+  .stat-card-title {
+    font-size: 12px;
+  }
+
+  .stat-card-icon {
+    flex-basis: 36px;
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    font-size: 17px;
+  }
+
+  .stat-card-value {
+    margin: 17px 0 10px;
+    font-size: 21px;
+    letter-spacing: -0.4px;
+  }
+
+  .stat-card-footer {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 380px) {
+  .stat-card {
+    padding: 18px;
+  }
+
+  .stat-card-value {
+    font-size: 23px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-card,
+  .stat-card-icon {
+    transition: none;
+  }
+}

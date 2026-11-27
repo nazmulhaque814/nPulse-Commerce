@@ -1,0 +1,219 @@
+
+/* ========================================
+   GLOBAL APPLICATION LAYOUT
+======================================== */
+
+.app {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+
+  background: #f7f8fc;
+}
+
+/* ========================================
+   MAIN CONTENT
+======================================== */
+
+.main-content {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+
+  padding: 30px 36px;
+
+  color: #252941;
+}
+
+/* ========================================
+   DASHBOARD WELCOME SECTION
+======================================== */
+
+.welcome-section {
+  width: 100%;
+  min-width: 0;
+
+  padding: 8px 0 24px;
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+
+  color: #635bff;
+
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.welcome-section h2 {
+  margin: 0 0 10px;
+
+  color: #252941;
+
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.3;
+
+  overflow-wrap: break-word;
+}
+
+.welcome-section > p:not(.eyebrow) {
+  margin: 0;
+
+  color: #85899c;
+
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ========================================
+   PRIMARY BUTTON
+======================================== */
+
+.primary-button {
+  max-width: 100%;
+  margin-top: 16px;
+  padding: 13px 18px;
+
+  border: none;
+  border-radius: 9px;
+
+  background: #635bff;
+  color: #ffffff;
+
+  font-size: 13px;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.primary-button:hover {
+  background: #5148ed;
+
+  box-shadow: 0 5px 14px rgba(99, 91, 255, 0.18);
+
+  transform: translateY(-2px);
+}
+
+.primary-button:focus-visible {
+  outline: 3px solid rgba(99, 91, 255, 0.2);
+  outline-offset: 3px;
+}
+
+/* ========================================
+   DASHBOARD STATISTICS GRID
+======================================== */
+
+.stats-grid {
+  display: grid;
+
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  gap: 18px;
+
+  width: 100%;
+  min-width: 0;
+
+  margin-top: 26px;
+}
+
+/* ========================================
+   TABLET RESPONSIVE
+======================================== */
+
+@media (max-width: 1100px) {
+  .main-content {
+    padding: 26px 24px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* ========================================
+   MOBILE RESPONSIVE
+======================================== */
+
+@media (max-width: 700px) {
+  .app {
+    flex-direction: column;
+  }
+
+  .main-content {
+    flex: 1 1 auto;
+
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+
+    padding: 16px 14px;
+
+    /* Space for fixed mobile bottom navigation */
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+
+  .welcome-section {
+    padding: 4px 0 20px;
+  }
+
+  .welcome-section h2 {
+    font-size: 23px;
+  }
+
+  .welcome-section > p:not(.eyebrow) {
+    font-size: 13px;
+    overflow-wrap: break-word;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    gap: 12px;
+
+    margin-top: 20px;
+    padding-bottom: 16px;
+  }
+}
+
+/* ========================================
+   SMALL MOBILE DEVICES
+======================================== */
+
+@media (max-width: 380px) {
+  .main-content {
+    padding: 18px 12px;
+
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+
+  .stats-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .welcome-section h2 {
+    font-size: 21px;
+  }
+
+  .primary-button {
+    width: 100%;
+  }
+}
+
+/* ========================================
+   ACCESSIBILITY
+======================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .primary-button {
+    transition: none;
+  }
+}
