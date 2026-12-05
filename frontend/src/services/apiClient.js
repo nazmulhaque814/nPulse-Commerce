@@ -72,3 +72,31 @@ export function loginFounderWithGoogle(payload) {
     body: JSON.stringify(payload),
   })
 }
+
+export function requestPasswordReset(email) {
+  return apiRequest('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export function confirmPasswordReset(payload) {
+  return apiRequest('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function requestFounderOtp(email) {
+  return apiRequest('/auth/founder-otp/request', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export function verifyFounderOtp(payload) {
+  return apiRequest('/auth/founder-otp/verify', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}

@@ -122,6 +122,7 @@ function OrdersPage() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All Statuses')
   const [opsFilter, setOpsFilter] = useState('All')
+  const [dateFilter, setDateFilter] = useState('All Dates')
   const [formOpen, setFormOpen] = useState(false)
   const [editingOrderId, setEditingOrderId] = useState(null)
   const [form, setForm] = useState(emptyForm)
@@ -183,8 +184,13 @@ function OrdersPage() {
 
   const filteredOrders = useMemo(() => {
     const query = search.trim().toLowerCase()
+    const now = new Date()
+    const todayStr = now.toDateString()
+    const yesterday = new Date(now)
+    yesterday.setDate(now.getDate() - 1)
+    const yesterdayStr = yesterday.toDateString()
 
-    return orders.filter((order) => {
+    const list = orders.filter((order) => {
       const matchesSearch =
         (order.id || '').toLowerCase().includes(query) ||
         (order.customer || '').toLowerCase().includes(query) ||
@@ -203,9 +209,34 @@ function OrdersPage() {
           (order.issues || []).some((i) => i.status === 'Open')) ||
         order.actionTag === opsFilter
 
-      return matchesSearch && matchesStatus && matchesOps
+      let matchesDate = true
+      if (dateFilter !== 'All Dates') {
+        const orderDate = new Date(order.createdAt || order.date || '')
+        if (Number.isNaN(orderDate.getTime())) {
+          matchesDate = false
+        } else if (dateFilter === 'Today') {
+          matchesDate = orderDate.toDateString() === todayStr
+        } else if (dateFilter === 'Yesterday') {
+          matchesDate = orderDate.toDateString() === yesterdayStr
+        } else if (dateFilter === 'This Month') {
+          matchesDate =
+            orderDate.getMonth() === now.getMonth() &&
+            orderDate.getFullYear() === now.getFullYear()
+        }
+      }
+
+      return matchesSearch && matchesStatus && matchesOps && matchesDate
     })
-  }, [orders, search, statusFilter, opsFilter])
+
+    return [...list].sort((a, b) => {
+      const timeA = new Date(a.createdAt || a.date || 0).getTime() || 0
+      const timeB = new Date(b.createdAt || b.date || 0).getTime() || 0
+      if (timeB !== timeA) return timeB - timeA
+      const numA = Number(String(a.id || '').replace('NP-', '')) || 0
+      const numB = Number(String(b.id || '').replace('NP-', '')) || 0
+      return numB - numA
+    })
+  }, [orders, search, statusFilter, opsFilter, dateFilter])
 
   const totalOrders = orders.length
   const pendingOrders = orders.filter(
@@ -583,6 +614,7 @@ function OrdersPage() {
             month: 'short',
             year: 'numeric',
           }),
+        createdAt: existingOrder?.createdAt || new Date().toISOString(),
         amount: orderTotal,
         items: quantity,
         status: form.status,
@@ -1252,6 +1284,19 @@ function OrdersPage() {
             </label>
 
             <label className="orders-filter">
+              <span className="sr-only">Filter by date</span>
+              <select
+                value={dateFilter}
+                onChange={(event) => setDateFilter(event.target.value)}
+              >
+                <option value="All Dates">All Dates</option>
+                <option value="Today">Today</option>
+                <option value="Yesterday">Yesterday</option>
+                <option value="This Month">This Month</option>
+              </select>
+            </label>
+
+            <label className="orders-filter">
               <span className="sr-only">Filter by priority or tag</span>
               <select
                 value={opsFilter}
@@ -1559,6 +1604,8 @@ function OrdersPage() {
                 onClick={() => {
                   setSearch('')
                   setStatusFilter('All Statuses')
+                  setOpsFilter('All')
+                  setDateFilter('All Dates')
                 }}
               >
                 Clear filters
@@ -1580,6 +1627,8 @@ function OrdersPage() {
               onClick={() => {
                 setSearch('')
                 setStatusFilter('All Statuses')
+                setOpsFilter('All')
+                setDateFilter('All Dates')
               }}
             >
               Reset filters

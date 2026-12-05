@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useBusiness } from '../../contexts/BusinessContext'
-import { loginFounderWithGoogle, setAuthToken } from '../../services/apiClient'
+import {
+  requestPasswordReset,
+  confirmPasswordReset,
+  requestFounderOtp,
+  verifyFounderOtp,
+  setAuthToken,
+} from '../../services/apiClient'
 import { setFounderSession, appendAuditLog } from '../founder/founderStorage'
 import './AuthPages.css'
 
@@ -79,6 +85,9 @@ export function SignInPage() {
         </form>
 
         <div className="auth-page-footer">
+          <p>
+            <a href="#forgot-password">Forgot Password?</a>
+          </p>
           <p>
             Don&apos;t have an account?{' '}
             <a href="#register">Register your business</a>
@@ -227,12 +236,193 @@ export function RegisterPage() {
   )
 }
 
-export function FounderLoginPage({ onFounderSuccess }) {
+export function ForgotPasswordPage() {
+  const [step, setStep] = useState('request')
   const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const googleBtnRef = useRef(null)
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+
+  async function handleRequestOtp(e) {
+    e.preventDefault()
+    setError('')
+    setMessage('')
+    setLoading(true)
+
+    try {
+      const data = await requestPasswordReset(email.trim())
+      setMessage(
+        data.message ||
+          'A 6-digit OTP code has been sent to your email (valid for 5 minutes).',
+      )
+      setStep('verify')
+    } catch (err) {
+      setError(err.message || 'Could not send OTP code.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleResetPassword(e) {
+    e.preventDefault()
+    setError('')
+    setMessage('')
+    setLoading(true)
+
+    try {
+      const data = await confirmPasswordReset({
+        email: email.trim(),
+        code: code.trim(),
+        newPassword,
+      })
+      setMessage(data.message || 'Password updated successfully!')
+      setStep('done')
+    } catch (err) {
+      setError(err.message || 'Invalid or expired OTP code.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="auth-page-shell">
+      <div className="auth-page-card">
+        <div className="auth-brand">
+          <strong>nPulse</strong>
+          <span>COMMERCE</span>
+        </div>
+
+        <h1>Reset Password</h1>
+        <p className="auth-page-sub">
+          {step === 'request'
+            ? 'Enter your account email to receive a 6-digit OTP code (valid for 5 minutes).'
+            : step === 'verify'
+              ? `Enter the 6-digit OTP sent to ${email} and set your new password.`
+              : 'Your password has been updated securely.'}
+        </p>
+
+        {message && (
+          <p
+            style={{
+              padding: '10px 12px',
+              borderRadius: '8px',
+              background: '#f0fdf4',
+              color: '#15803d',
+              fontSize: '12px',
+              margin: '0 0 12px',
+            }}
+          >
+            {message}
+          </p>
+        )}
+
+        {step === 'request' && (
+          <form className="auth-page-form" onSubmit={handleRequestOtp}>
+            <label>
+              Email Address *
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="owner@business.com"
+                required
+              />
+            </label>
+
+            {error && (
+              <p className="auth-page-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" className="auth-page-btn" disabled={loading}>
+              {loading ? 'Sending OTP...' : 'Send 6-Digit OTP Code'}
+            </button>
+          </form>
+        )}
+
+        {step === 'verify' && (
+          <form className="auth-page-form" onSubmit={handleResetPassword}>
+            <label>
+              6-Digit OTP Code (5 min expiry) *
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                placeholder="e.g. 482910"
+                required
+              />
+            </label>
+
+            <label>
+              New Password (min 6 chars) *
+              <input
+                type="password"
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new password"
+                required
+              />
+            </label>
+
+            {error && (
+              <p className="auth-page-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <button type="submit" className="auth-page-btn" disabled={loading}>
+              {loading ? 'Updating...' : 'Verify OTP & Update Password'}
+            </button>
+
+            <button
+              type="button"
+              className="auth-demo-link"
+              onClick={() => {
+                setStep('request')
+                setError('')
+              }}
+            >
+              Resend / Change Email
+            </button>
+          </form>
+        )}
+
+        {step === 'done' && (
+          <button
+            type="button"
+            className="auth-page-btn"
+            style={{ width: '100%' }}
+            onClick={() => {
+              window.location.hash = '#login'
+            }}
+          >
+            Go to Sign In →
+          </button>
+        )}
+
+        <div className="auth-page-footer">
+          <p>
+            Remembered your password? <a href="#login">Sign In</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function FounderLoginPage({ onFounderSuccess }) {
+  const [step, setStep] = useState('request')
+  const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
 
   const completeFounderLogin = useCallback(
     (verifiedEmail, name = 'Founder (Platform Owner)') => {
@@ -245,9 +435,9 @@ export function FounderLoginPage({ onFounderSuccess }) {
       setFounderSession(session)
       appendAuditLog({
         actor: session.name,
-        action: 'Founder Google Login',
+        action: 'Founder OTP Login',
         target: 'Founder Control Center',
-        reason: `Verified Gmail: ${verifiedEmail}`,
+        reason: `Verified Gmail OTP: ${verifiedEmail}`,
       })
       onFounderSuccess(session)
       window.location.hash = '#founder'
@@ -255,79 +445,51 @@ export function FounderLoginPage({ onFounderSuccess }) {
     [onFounderSuccess],
   )
 
-  useEffect(() => {
-    if (!googleClientId || !googleBtnRef.current) return
-
-    const script = document.createElement('script')
-    script.src = 'https://accounts.google.com/gsi/client'
-    script.async = true
-    script.defer = true
-    script.onload = () => {
-      if (!window.google?.accounts?.id || !googleBtnRef.current) return
-
-      window.google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: async (response) => {
-          setError('')
-          setLoading(true)
-          try {
-            const data = await loginFounderWithGoogle({
-              idToken: response.credential,
-            })
-            if (data?.token) setAuthToken(data.token)
-            completeFounderLogin(
-              data?.user?.email || AUTHORIZED_FOUNDER_EMAIL,
-              data?.user?.name || 'Founder (Platform Owner)',
-            )
-          } catch (err) {
-            setError(err.message || 'Google verification failed.')
-          } finally {
-            setLoading(false)
-          }
-        },
-      })
-
-      window.google.accounts.id.renderButton(googleBtnRef.current, {
-        theme: 'outline',
-        size: 'large',
-        width: '100%',
-        text: 'continue_with',
-      })
-    }
-
-    document.body.appendChild(script)
-    return () => {
-      if (script.parentNode) script.parentNode.removeChild(script)
-    }
-  }, [googleClientId, completeFounderLogin])
-
-  async function handleEmailSubmit(e) {
+  async function handleRequestOtp(e) {
     e.preventDefault()
     setError('')
+    setMessage('')
 
     const normalized = email.trim().toLowerCase()
     if (normalized !== AUTHORIZED_FOUNDER_EMAIL) {
       setError(
-        'Access denied. Only the authorized Founder Gmail can sign in.',
+        'Access denied. Only the authorized Founder Gmail can request an OTP.',
       )
       return
     }
 
     setLoading(true)
     try {
-      const data = await loginFounderWithGoogle({ email: normalized })
-      if (data?.token) setAuthToken(data.token)
-      completeFounderLogin(normalized, data?.user?.name)
+      const data = await requestFounderOtp(normalized)
+      setMessage(
+        data.message ||
+          'A 6-digit OTP has been sent to your Gmail (valid for 5 minutes).',
+      )
+      setStep('verify')
     } catch (err) {
-      // If backend is offline during local frontend preview, still allow only the exact whitelisted Gmail.
-      if (
-        err.message?.includes('Failed to fetch') ||
-        err.message?.includes('NetworkError')
-      ) {
-        completeFounderLogin(normalized)
-      } else {
-        setError(err.message || 'Could not verify Founder Gmail.')
-      }
+      setError(err.message || 'Could not send Founder OTP.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleVerifyOtp(e) {
+    e.preventDefault()
+    setError('')
+    setLoading(true)
+
+    try {
+      const data = await verifyFounderOtp({
+        email: email.trim().toLowerCase(),
+        code: code.trim(),
+      })
+      if (data?.token) setAuthToken(data.token)
+      completeFounderLogin(
+        data?.user?.email || AUTHORIZED_FOUNDER_EMAIL,
+        data?.user?.name || 'Founder (Platform Owner)',
+      )
+    } catch (err) {
+      setError(err.message || 'Invalid or expired OTP code.')
     } finally {
       setLoading(false)
     }
@@ -341,18 +503,30 @@ export function FounderLoginPage({ onFounderSuccess }) {
           <span>FOUNDER CONTROL CENTER</span>
         </div>
 
-        <h1>Founder Google Sign In</h1>
+        <h1>Founder Email OTP Sign In</h1>
         <p className="auth-page-sub">
-          Passwordless access. Only the authorized Founder Google account is
-          permitted.
+          {step === 'request'
+            ? 'Passwordless security. Enter your authorized Gmail to receive a 5-minute OTP code.'
+            : `Enter the 6-digit OTP code sent to ${email}.`}
         </p>
 
-        {googleClientId ? (
-          <div className="founder-google-wrap">
-            <div ref={googleBtnRef} />
-          </div>
-        ) : (
-          <form className="auth-page-form" onSubmit={handleEmailSubmit}>
+        {message && (
+          <p
+            style={{
+              padding: '10px 12px',
+              borderRadius: '8px',
+              background: '#f0fdf4',
+              color: '#15803d',
+              fontSize: '12px',
+              margin: '0 0 12px',
+            }}
+          >
+            {message}
+          </p>
+        )}
+
+        {step === 'request' ? (
+          <form className="auth-page-form" onSubmit={handleRequestOtp}>
             <label>
               Authorized Google Email
               <input
@@ -372,7 +546,45 @@ export function FounderLoginPage({ onFounderSuccess }) {
               className="auth-page-btn founder-btn"
               disabled={loading}
             >
-              {loading ? 'Verifying...' : 'Continue with Google Email'}
+              {loading ? 'Sending OTP...' : 'Send 6-Digit Login OTP'}
+            </button>
+          </form>
+        ) : (
+          <form className="auth-page-form" onSubmit={handleVerifyOtp}>
+            <label>
+              6-Digit OTP Code (5 min expiry)
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={code}
+                onChange={(e) => {
+                  setCode(e.target.value)
+                  setError('')
+                }}
+                placeholder="e.g. 482910"
+                required
+              />
+            </label>
+
+            <button
+              type="submit"
+              className="auth-page-btn founder-btn"
+              disabled={loading}
+            >
+              {loading ? 'Verifying...' : 'Verify OTP & Enter'}
+            </button>
+
+            <button
+              type="button"
+              className="auth-demo-link"
+              onClick={() => {
+                setStep('request')
+                setCode('')
+                setError('')
+              }}
+            >
+              Resend OTP
             </button>
           </form>
         )}

@@ -1,9 +1,71 @@
+import crypto from 'node:crypto'
 import express from 'express'
 import bcrypt from 'bcryptjs'
 import { query, withTransaction } from '../db/pool.js'
 import { requireAuth, signToken } from '../middleware/auth.js'
+import { sendOtpEmail } from '../services/emailService.js'
 
 const router = express.Router()
+
+function hashOtp(code) {
+  return crypto.createHash('sha256').update(String(code)).digest('hex')
+}
+
+async function createAndSendOtp(email, purpose) {
+  const code = String(crypto.randomInt(100000, 1000000))
+  const codeHash = hashOtp(code)
+
+  await query(
+    `INSERT INTO otp_codes (email, purpose, code_hash, expires_at)
+     VALUES ($1, $2, $3, NOW() + INTERVAL '5 minutes')`,
+    [email, purpose, codeHash],
+  )
+
+  return sendOtpEmail({ to: email, code, purpose })
+}
+
+async function verifyOtpCode(email, purpose, rawCode) {
+  const res = await query(
+    `SELECT * FROM otp_codes
+     WHERE email = $1 AND purpose = $2 AND used = FALSE
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [email, purpose],
+  )
+
+  if (res.rowCount === 0) {
+    return { ok: false, status: 400, error: 'No active OTP found. Please request a new code.' }
+  }
+
+  const record = res.rows[0]
+
+  if (new Date(record.expires_at).getTime() < Date.now()) {
+    await query('UPDATE otp_codes SET used = TRUE WHERE id = $1', [record.id])
+    return { ok: false, status: 400, error: 'OTP expired (5-minute limit). Please request a new code.' }
+  }
+
+  if (record.attempts >= 5) {
+    await query('UPDATE otp_codes SET used = TRUE WHERE id = $1', [record.id])
+    return { ok: false, status: 429, error: 'Too many failed attempts. Please request a new code.' }
+  }
+
+  if (hashOtp(String(rawCode || '').trim()) !== record.code_hash) {
+    const nextAttempts = record.attempts + 1
+    await query('UPDATE otp_codes SET attempts = $1 WHERE id = $2', [
+      nextAttempts,
+      record.id,
+    ])
+    const remaining = Math.max(0, 5 - nextAttempts)
+    return {
+      ok: false,
+      status: 400,
+      error: `Invalid OTP code. ${remaining} attempt(s) remaining.`,
+    }
+  }
+
+  await query('UPDATE otp_codes SET used = TRUE WHERE id = $1', [record.id])
+  return { ok: true }
+}
 
 router.post('/register', async (req, res, next) => {
   try {
@@ -206,6 +268,130 @@ router.post('/founder-google', async (req, res, next) => {
       business_id: null,
       name: verifiedName,
       email: verifiedEmail,
+      role: 'platform_admin',
+      permissions: {
+        canCreateOrders: true,
+        canManageInventory: true,
+        canViewPurchaseCost: true,
+        canViewFinance: true,
+      },
+    }
+
+    const token = signToken(founderUser)
+    return res.json({ token, user: founderUser })
+  } catch (err) {
+    return next(err)
+  }
+})
+
+router.post('/forgot-password', async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase()
+    if (!email) {
+      return res.status(400).json({ error: 'Email address is required.' })
+    }
+
+    const userRes = await query('SELECT id FROM users WHERE email = $1', [email])
+    if (userRes.rowCount === 0) {
+      return res.status(404).json({ error: 'No account found with this email.' })
+    }
+
+    const delivery = await createAndSendOtp(email, 'reset_password')
+    return res.json({
+      sent: true,
+      expiresInMinutes: 5,
+      message: delivery.delivered
+        ? 'A 6-digit OTP code has been sent to your email (valid for 5 minutes).'
+        : 'OTP generated (check backend terminal for code since SMTP is not configured yet).',
+    })
+  } catch (err) {
+    return next(err)
+  }
+})
+
+router.post('/reset-password', async (req, res, next) => {
+  try {
+    const email = String(req.body?.email || '').trim().toLowerCase()
+    const code = String(req.body?.code || '').trim()
+    const newPassword = String(req.body?.newPassword || '')
+
+    if (!email || !code || newPassword.length < 6) {
+      return res.status(400).json({
+        error: 'Email, 6-digit OTP code, and new password (min 6 chars) are required.',
+      })
+    }
+
+    const check = await verifyOtpCode(email, 'reset_password', code)
+    if (!check.ok) {
+      return res.status(check.status).json({ error: check.error })
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10)
+    await query(
+      `UPDATE users SET password_hash = $1, updated_at = NOW() WHERE email = $2`,
+      [passwordHash, email],
+    )
+
+    return res.json({ updated: true, message: 'Password updated successfully.' })
+  } catch (err) {
+    return next(err)
+  }
+})
+
+router.post('/founder-otp/request', async (req, res, next) => {
+  try {
+    const allowedEmail = (
+      process.env.FOUNDER_EMAIL || 'nazmulhaquesagor814@gmail.com'
+    )
+      .trim()
+      .toLowerCase()
+    const email = String(req.body?.email || '').trim().toLowerCase()
+
+    if (!email || email !== allowedEmail) {
+      return res.status(403).json({
+        error: 'Access denied. Only the authorized Founder Gmail can request an OTP.',
+      })
+    }
+
+    const delivery = await createAndSendOtp(email, 'founder_login')
+    return res.json({
+      sent: true,
+      expiresInMinutes: 5,
+      message: delivery.delivered
+        ? 'A 6-digit login OTP has been sent to your Founder Gmail (valid for 5 minutes).'
+        : 'Founder OTP generated (check backend terminal since SMTP is not configured yet).',
+    })
+  } catch (err) {
+    return next(err)
+  }
+})
+
+router.post('/founder-otp/verify', async (req, res, next) => {
+  try {
+    const allowedEmail = (
+      process.env.FOUNDER_EMAIL || 'nazmulhaquesagor814@gmail.com'
+    )
+      .trim()
+      .toLowerCase()
+    const email = String(req.body?.email || '').trim().toLowerCase()
+    const code = String(req.body?.code || '').trim()
+
+    if (!email || email !== allowedEmail) {
+      return res.status(403).json({
+        error: 'Access denied. Only the authorized Founder Gmail can sign in.',
+      })
+    }
+
+    const check = await verifyOtpCode(email, 'founder_login', code)
+    if (!check.ok) {
+      return res.status(check.status).json({ error: check.error })
+    }
+
+    const founderUser = {
+      id: 'founder-owner',
+      business_id: null,
+      name: 'Founder (Platform Owner)',
+      email,
       role: 'platform_admin',
       permissions: {
         canCreateOrders: true,

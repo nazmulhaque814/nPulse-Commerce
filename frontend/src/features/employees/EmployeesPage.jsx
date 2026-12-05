@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useBusiness } from '../../contexts/BusinessContext'
+import { apiRequest } from '../../services/apiClient'
 import {
   DEFAULT_PERMISSIONS,
   getEmployees,
@@ -15,6 +16,7 @@ const initialForm = {
   name: '',
   phone: '',
   email: '',
+  password: '',
   role: 'Moderator',
   salary: '',
   status: 'Active',
@@ -72,7 +74,7 @@ function compressImage(file) {
 }
 
 export default function EmployeesPage() {
-  const { businessId, canViewPurchaseCost } = useBusiness()
+  const { businessId, canViewPurchaseCost, isAuthenticated } = useBusiness()
 
   const [employees, setEmployees] = useState(() => getEmployees(businessId))
   const [search, setSearch] = useState('')
@@ -194,7 +196,7 @@ export default function EmployeesPage() {
     }))
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
     setError('')
 
@@ -207,6 +209,24 @@ export default function EmployeesPage() {
       const payload = {
         ...form,
         salary: Number(form.salary || 0),
+      }
+      delete payload.password
+
+      if (!editingId && isAuthenticated && form.email.trim() && form.password) {
+        const dbRole = form.role.toLowerCase().replace(/\s+/g, '_')
+        await apiRequest('/employees', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: form.name,
+            email: form.email,
+            phone: form.phone,
+            password: form.password,
+            role: dbRole,
+            salary: Number(form.salary || 0),
+            imageUrl: form.imageUrl || '',
+            permissions: form.permissions,
+          }),
+        })
       }
 
       if (editingId) {
@@ -579,15 +599,30 @@ export default function EmployeesPage() {
                 </label>
 
                 <label>
-                  Email Address
+                  Email Address {isAuthenticated && !editingId ? '*' : ''}
                   <input
                     name="email"
                     type="email"
                     value={form.email}
                     onChange={handleChange}
                     placeholder="staff@example.com"
+                    required={isAuthenticated && !editingId}
                   />
                 </label>
+
+                {!editingId && (
+                  <label>
+                    Login Password {isAuthenticated ? '*' : '(For Cloud Login)'}
+                    <input
+                      name="password"
+                      type="password"
+                      value={form.password}
+                      onChange={handleChange}
+                      placeholder="Set moderator login password"
+                      required={isAuthenticated}
+                    />
+                  </label>
+                )}
 
                 <label>
                   Role

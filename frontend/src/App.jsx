@@ -23,6 +23,7 @@ import AIAssistant from './features/ai/AIAssistant.jsx'
 import {
   SignInPage,
   RegisterPage,
+  ForgotPasswordPage,
   FounderLoginPage,
 } from './features/auth/AuthPages.jsx'
 import FounderShell from './features/founder/FounderShell.jsx'
@@ -109,6 +110,11 @@ const PAGE_CONFIG = {
     breadcrumb: 'Account / Register',
   },
 
+  'forgot-password': {
+    title: 'Reset Password',
+    breadcrumb: 'Account / Forgot Password',
+  },
+
   'nhs-pulse.comme': {
     title: 'Founder Sign In',
     breadcrumb: 'Founder / Sign In',
@@ -183,6 +189,10 @@ function App() {
 
   if (currentPage === 'register') {
     return <RegisterPage />
+  }
+
+  if (currentPage === 'forgot-password') {
+    return <ForgotPasswordPage />
   }
 
   if (currentPage === 'nhs-pulse.comme') {

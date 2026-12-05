@@ -143,6 +143,19 @@ CREATE TABLE IF NOT EXISTS ai_memories (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS otp_codes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email VARCHAR(160) NOT NULL,
+  purpose VARCHAR(30) NOT NULL CHECK (purpose IN ('reset_password', 'founder_login')),
+  code_hash TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  used BOOLEAN NOT NULL DEFAULT FALSE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_email_purpose ON otp_codes(email, purpose, created_at DESC);
+
 CREATE INDEX IF NOT EXISTS idx_products_business ON products(business_id);
 CREATE INDEX IF NOT EXISTS idx_batches_business_product ON batches(business_id, product_id);
 CREATE INDEX IF NOT EXISTS idx_orders_business_status ON orders(business_id, status, is_deleted);
