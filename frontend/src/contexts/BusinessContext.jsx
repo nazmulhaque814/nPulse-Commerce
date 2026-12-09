@@ -7,6 +7,7 @@ import {
   registerBusinessAccount,
   fetchCurrentAccount,
 } from '../services/apiClient'
+import { syncFromBackend } from '../services/cloudSync'
 
 const BusinessContext = createContext(null)
 
@@ -69,6 +70,12 @@ export function BusinessProvider({ children }) {
           localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(data.user))
           if (data.user.business_id) setBusinessId(data.user.business_id)
           if (data.user.role) setRole(data.user.role)
+          if (data.user.business_id) {
+            syncFromBackend(
+              data.user.business_id,
+              data.user.role === 'owner' || data.user.role === 'platform_admin',
+            )
+          }
         }
       })
       .catch(() => {
@@ -83,6 +90,12 @@ export function BusinessProvider({ children }) {
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(data.user))
     if (data.user?.business_id) setBusinessId(data.user.business_id)
     if (data.user?.role) setRole(data.user.role)
+    if (data.user?.business_id) {
+      await syncFromBackend(
+        data.user.business_id,
+        data.user.role === 'owner' || data.user.role === 'platform_admin',
+      )
+    }
     return data
   }
 
@@ -93,6 +106,9 @@ export function BusinessProvider({ children }) {
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(data.user))
     if (data.user?.business_id) setBusinessId(data.user.business_id)
     if (data.user?.role) setRole(data.user.role)
+    if (data.user?.business_id) {
+      await syncFromBackend(data.user.business_id, true)
+    }
     return data
   }
 
@@ -128,6 +144,7 @@ export function BusinessProvider({ children }) {
   )
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useBusiness() {
   const context = useContext(BusinessContext)
 

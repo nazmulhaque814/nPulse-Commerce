@@ -1,3 +1,5 @@
+import { pushToBackend } from '../../services/cloudSync'
+
 const getCustomerStorageKey = (businessId) => `npulse-customers-${businessId}`
 const ORDERS_KEY = 'npulse-orders'
 
@@ -64,6 +66,7 @@ export function addCustomer(businessId, customer) {
   }
 
   saveCustomers(businessId, [newCustomer, ...customers])
+  pushToBackend('/customers', 'POST', newCustomer)
   return newCustomer
 }
 
@@ -113,6 +116,7 @@ export function updateCustomer(businessId, customerId, updates) {
     businessId,
     customers.map((item) => (item.id === customerId ? updated : item)),
   )
+  pushToBackend(`/customers/${customerId}`, 'PUT', updated)
 
   return updated
 }
@@ -127,6 +131,7 @@ export function deleteCustomer(businessId, customerId) {
     businessId,
     customers.filter((item) => item.id !== customerId),
   )
+  pushToBackend(`/customers/${customerId}`, 'DELETE')
 }
 
 function readOrders() {

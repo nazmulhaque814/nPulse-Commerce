@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useBusiness } from '../../contexts/BusinessContext'
 import {
   getProducts,
@@ -58,7 +58,7 @@ function compressImage(file) {
 export default function ProductsPage() {
   const { businessId } = useBusiness()
 
-  const [products, setProducts] = useState([])
+  const [products, setProducts] = useState(() => getProducts(businessId))
   const [search, setSearch] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [statusFilter, setStatusFilter] = useState('Active')
@@ -72,13 +72,11 @@ export default function ProductsPage() {
   const [error, setError] = useState('')
   const [imageLoading, setImageLoading] = useState(false)
 
-  function loadProducts() {
+  const loadProducts = useCallback(() => {
     setProducts(getProducts(businessId))
-  }
+  }, [businessId])
 
   useEffect(() => {
-    loadProducts()
-
     const handleUpdate = () => loadProducts()
 
     window.addEventListener('npulse-products-updated', handleUpdate)
@@ -86,7 +84,7 @@ export default function ProductsPage() {
     return () => {
       window.removeEventListener('npulse-products-updated', handleUpdate)
     }
-  }, [businessId])
+  }, [loadProducts])
 
   const activeCount = products.filter(
     (product) => product.status === 'Active',

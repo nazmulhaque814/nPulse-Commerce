@@ -337,4 +337,141 @@ router.delete('/:id', async (req, res, next) => {
   }
 })
 
+router.put('/:id', async (req, res, next) => {
+  try {
+    const {
+      customerName,
+      customerPhone,
+      customerEmail,
+      productName,
+      quantity,
+      unitPrice,
+      paidAmount,
+      priority,
+      deadline,
+      actionTag,
+      moderatorName,
+      packingStaffName,
+    } = req.body
+
+    const qty = Number(quantity)
+    const price = Number(unitPrice)
+    const paid = Number(paidAmount || 0)
+    const amount = qty * price
+
+    const result = await query(
+      `UPDATE orders
+       SET customer_name = COALESCE($1, customer_name),
+           customer_phone = COALESCE($2, customer_phone),
+           customer_email = COALESCE($3, customer_email),
+           product_name = COALESCE($4, product_name),
+           quantity = COALESCE($5, quantity),
+           unit_price = COALESCE($6, unit_price),
+           amount = COALESCE($7, amount),
+           paid_amount = COALESCE($8, paid_amount),
+           due_amount = COALESCE($9, due_amount),
+           priority = COALESCE($10, priority),
+           deadline = COALESCE($11, deadline),
+           action_tag = COALESCE($12, action_tag),
+           moderator_name = COALESCE($13, moderator_name),
+           packing_staff_name = COALESCE($14, packing_staff_name),
+           updated_at = NOW()
+       WHERE id = $15 AND business_id = $16 AND is_deleted = FALSE
+       RETURNING *`,
+      [
+        customerName?.trim() || null,
+        customerPhone?.trim() || null,
+        customerEmail !== undefined ? customerEmail.trim() : null,
+        productName?.trim() || null,
+        Number.isInteger(qty) && qty > 0 ? qty : null,
+        Number.isFinite(price) && price > 0 ? price : null,
+        Number.isFinite(amount) && amount > 0 ? amount : null,
+        Number.isFinite(paid) && paid >= 0 ? paid : null,
+        Number.isFinite(amount) && Number.isFinite(paid)
+          ? Math.max(0, amount - paid)
+          : null,
+        priority || null,
+        deadline || null,
+        actionTag !== undefined ? actionTag : null,
+        moderatorName !== undefined ? moderatorName : null,
+        packingStaffName !== undefined ? packingStaffName : null,
+        req.params.id,
+        req.user.businessId,
+      ],
+    )
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({ error: 'Order not found.' })
+    }
+    const row = result.rows[0]
+    if (!canViewCost(req.user)) {
+      delete row.unit_cost_snapshot
+    }
+    return res.json(row)
+  } catch (err) {
+    return next(err)
+  }
+})
+
+router.patch('/:id/restore', async (req, res, next) => {
+  try {
+    const restored = await withTransaction(async (client) => {
+      const orderRes = await client.query(
+        `SELECT * FROM orders
+         WHERE id = $1 AND business_id = $2 AND is_deleted = TRUE
+         FOR UPDATE`,
+        [req.params.id, req.user.businessId],
+      )
+      if (orderRes.rowCount === 0) {
+        const err = new Error('Deleted order not found.')
+        err.status = 404
+        throw err
+      }
+
+      const order = orderRes.rows[0]
+      if (order.batch_id && order.status !== 'Cancelled') {
+        const batchRes = await client.query(
+          `SELECT remaining_qty, batch_code FROM batches
+           WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+          [order.batch_id, req.user.businessId],
+        )
+        const batch = batchRes.rows[0]
+        if (!batch || batch.remaining_qty < order.quantity) {
+          const err = new Error(
+            `Insufficient stock in batch ${batch?.batch_code || ''} to restore order.`,
+          )
+          err.status = 409
+          throw err
+        }
+        await client.query(
+          `UPDATE batches
+           SET remaining_qty = remaining_qty - $1, updated_at = NOW()
+           WHERE id = $2`,
+          [order.quantity, order.batch_id],
+        )
+      }
+
+      const updRes = await client.query(
+        `UPDATE orders
+         SET is_deleted = FALSE, deleted_at = NULL, updated_at = NOW()
+         WHERE id = $1 AND business_id = $2
+         RETURNING *`,
+        [req.params.id, req.user.businessId],
+      )
+      const row = updRes.rows[0]
+      if (!canViewCost(req.user)) {
+        delete row.unit_cost_snapshot
+      }
+      return row
+    })
+
+    return res.json(restored)
+  } catch (err) {
+    if (err.status) {
+      return res.status(err.status).json({ error: err.message })
+    }
+    return next(err)
+  }
+})
+
 export default router

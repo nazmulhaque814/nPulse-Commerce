@@ -52,9 +52,6 @@ function IncomePage() {
   const [showForm, setShowForm] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [categoryFilter, setCategoryFilter] = useState('All')
-  const [stockFilter, setStockFilter] = useState('all')
-const [showAllProducts, setShowAllProducts] = useState(false)
-const [selectedProduct, setSelectedProduct] = useState(null)
 
   function refreshIncome() {
     setIncomeList(getOtherIncome())

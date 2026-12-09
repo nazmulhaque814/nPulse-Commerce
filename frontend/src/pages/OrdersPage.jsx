@@ -1,6 +1,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { useBusiness } from '../contexts/BusinessContext'
+import { pushToBackend } from '../services/cloudSync'
 import { getProducts } from '../features/products/productStorage.js'
 import {
   getBatches,
@@ -406,15 +407,25 @@ function OrdersPage() {
       ),
     )
 
+    if (targetOrder.dbId) {
+      pushToBackend(`/orders/${targetOrder.dbId}/status`, 'PATCH', {
+        status: newStatus,
+      })
+    }
+
     window.dispatchEvent(new Event('npulse-orders-updated'))
   }
 
   function saveOrderOperations(orderId, patch) {
+    const targetOrder = orders.find((order) => order.id === orderId)
     setOrders((previous) =>
       previous.map((order) =>
         order.id === orderId ? { ...order, ...patch } : order,
       ),
     )
+    if (targetOrder?.dbId) {
+      pushToBackend(`/orders/${targetOrder.dbId}/operations`, 'PATCH', patch)
+    }
     window.dispatchEvent(new Event('npulse-orders-updated'))
   }
 
@@ -647,8 +658,41 @@ function OrdersPage() {
             order.id === editingOrderId ? savedOrder : order,
           ),
         )
+        if (existingOrder?.dbId) {
+          pushToBackend(`/orders/${existingOrder.dbId}`, 'PUT', {
+            customerName: savedOrder.customer,
+            customerPhone: savedOrder.phone,
+            customerEmail: savedOrder.email,
+            productName: savedOrder.product,
+            quantity: savedOrder.items,
+            unitPrice: price,
+            paidAmount: savedOrder.paidAmount,
+            priority: savedOrder.priority,
+            deadline: savedOrder.deadline || null,
+            actionTag: savedOrder.actionTag,
+            moderatorName: savedOrder.moderatorName,
+            packingStaffName: savedOrder.packingStaffName,
+          })
+        }
       } else {
         setOrders((previous) => [savedOrder, ...previous])
+        pushToBackend('/orders', 'POST', {
+          customerName: savedOrder.customer,
+          customerPhone: savedOrder.phone,
+          customerEmail: savedOrder.email,
+          productId: savedOrder.productId || null,
+          batchId: savedOrder.batchId || null,
+          productName: savedOrder.product,
+          quantity: savedOrder.items,
+          unitPrice: price,
+          paidAmount: savedOrder.paidAmount,
+          status: savedOrder.status,
+          priority: savedOrder.priority,
+          deadline: savedOrder.deadline || null,
+          actionTag: savedOrder.actionTag,
+          moderatorName: savedOrder.moderatorName,
+          packingStaffName: savedOrder.packingStaffName,
+        })
       }
 
       setSearch('')
@@ -685,6 +729,9 @@ function OrdersPage() {
       { ...order, deletedAt: new Date().toISOString() },
       ...previous,
     ])
+    if (order.dbId) {
+      pushToBackend(`/orders/${order.dbId}`, 'DELETE')
+    }
     window.dispatchEvent(new Event('npulse-orders-updated'))
   }
 
@@ -708,6 +755,9 @@ function OrdersPage() {
     )
 
     setOrders((previous) => [restoredOrder, ...previous])
+    if (order.dbId) {
+      pushToBackend(`/orders/${order.dbId}/restore`, 'PATCH')
+    }
     window.dispatchEvent(new Event('npulse-orders-updated'))
   }
 

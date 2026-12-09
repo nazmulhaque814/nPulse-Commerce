@@ -1,4 +1,6 @@
 
+import { pushToBackend } from '../../services/cloudSync'
+
 const getBatchStorageKey = (businessId) => {
   return `npulse-batches-${businessId}`
 }
@@ -85,6 +87,7 @@ export function addBatch(businessId, batch) {
   }
 
   saveBatches(businessId, [newBatch, ...batches])
+  pushToBackend('/batches', 'POST', newBatch)
 
   return newBatch
 }
@@ -160,6 +163,7 @@ export function updateBatch(businessId, batchId, updates) {
     businessId,
     batches.map((item) => (item.id === batchId ? updatedBatch : item)),
   )
+  pushToBackend(`/batches/${batchId}`, 'PUT', updatedBatch)
 
   return updatedBatch
 }
@@ -208,6 +212,10 @@ export function adjustBatchStock(
     businessId,
     batches.map((item) => (item.id === batchId ? updatedBatch : item)),
   )
+  pushToBackend(`/batches/${batchId}/adjust`, 'PATCH', {
+    newRemainingQty: nextQty,
+    reason,
+  })
 
   return updatedBatch
 }
@@ -234,6 +242,7 @@ export function deleteBatch(businessId, batchId) {
     businessId,
     batches.filter((item) => item.id !== batchId),
   )
+  pushToBackend(`/batches/${batchId}`, 'DELETE')
 }
 
 export function deductBatchStock(businessId, batchId, quantity) {

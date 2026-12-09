@@ -1,4 +1,6 @@
 
+import { pushToBackend } from '../../services/cloudSync'
+
 const getProductStorageKey = (businessId) => {
   return `npulse-products-${businessId}`
 }
@@ -91,6 +93,7 @@ export function addProduct(businessId, product) {
   }
 
   saveProducts(businessId, [newProduct, ...products])
+  pushToBackend('/products', 'POST', newProduct)
 
   return newProduct
 }
@@ -164,6 +167,7 @@ export function updateProduct(businessId, productId, updates) {
   )
 
   saveProducts(businessId, updatedProducts)
+  pushToBackend(`/products/${productId}`, 'PUT', updatedProduct)
 
   return updatedProduct
 }

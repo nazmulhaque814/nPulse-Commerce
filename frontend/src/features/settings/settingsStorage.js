@@ -1,3 +1,5 @@
+import { pushToBackend } from '../../services/cloudSync'
+
 const getSettingsKey = (businessId) => `npulse-settings-${businessId}`
 
 export const DEFAULT_SETTINGS = {
@@ -37,6 +39,16 @@ export function saveSettings(businessId, settings) {
 
   localStorage.setItem(getSettingsKey(businessId), JSON.stringify(next))
   window.dispatchEvent(new Event('npulse-settings-updated'))
+  pushToBackend('/settings', 'PUT', {
+    name: next.businessName,
+    ownerName: next.ownerName,
+    phone: next.phone,
+    email: next.email,
+    address: next.address,
+    language: next.language,
+    currency: next.currency,
+    plan: next.plan,
+  })
   return next
 }
 

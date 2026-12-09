@@ -1,3 +1,5 @@
+import { pushToBackend } from '../../../services/cloudSync'
+
 const EXPENSES_KEY = 'npulse-expenses'
 
 export function getExpenses() {
@@ -41,10 +43,12 @@ export function addExpense(expense) {
   }
 
   saveExpenses([newExpense, ...expenses])
+  pushToBackend('/finance/expenses', 'POST', newExpense)
   return newExpense
 }
 
 export function deleteExpense(expenseId) {
   const expenses = getExpenses()
   saveExpenses(expenses.filter((item) => item.id !== expenseId))
+  pushToBackend(`/finance/expenses/${expenseId}`, 'DELETE')
 }

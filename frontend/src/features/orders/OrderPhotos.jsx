@@ -1,23 +1,24 @@
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import './OrderPhotos.css'
 
 function OrderPhotos({ files, onChange }) {
-  const [previews, setPreviews] = useState([])
   const inputRef = useRef(null)
 
+  const previews = useMemo(
+    () =>
+      files.map((file) => ({
+        file,
+        url: URL.createObjectURL(file),
+      })),
+    [files],
+  )
+
   useEffect(() => {
-    const nextPreviews = files.map((file) => ({
-      file,
-      url: URL.createObjectURL(file),
-    }))
-
-    setPreviews(nextPreviews)
-
     return () => {
-      nextPreviews.forEach((preview) => URL.revokeObjectURL(preview.url))
+      previews.forEach((preview) => URL.revokeObjectURL(preview.url))
     }
-  }, [files])
+  }, [previews])
 
   function handleFiles(event) {
     const selectedFiles = Array.from(event.target.files || [])

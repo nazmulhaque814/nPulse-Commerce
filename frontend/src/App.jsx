@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import Sidebar from './components/Sidebar.jsx'
 import Header from './components/Header.jsx'
@@ -139,16 +139,17 @@ function App() {
   const { role, canViewPurchaseCost, language } = useBusiness()
   const [currentPage, setCurrentPage] = useState(getCurrentPage)
   const [founderSession, setFounderSessionState] = useState(getFounderSession)
-  const [businessStats, setBusinessStats] = useState(() =>
-    getBusinessStats({ canViewFinance: canViewPurchaseCost }),
-  )
+  const [statsTick, setStatsTick] = useState(0)
 
   // Refresh dashboard statistics
   const refreshBusinessStats = useCallback(() => {
-    setBusinessStats(
-      getBusinessStats({ canViewFinance: canViewPurchaseCost }),
-    )
-  }, [canViewPurchaseCost])
+    setStatsTick((t) => t + 1)
+  }, [])
+
+  const businessStats = useMemo(() => {
+    void statsTick
+    return getBusinessStats({ canViewFinance: canViewPurchaseCost })
+  }, [statsTick, canViewPurchaseCost])
 
   // Listen for navigation and data updates
   useEffect(() => {
@@ -175,11 +176,6 @@ function App() {
       window.removeEventListener('npulse-expenses-updated', handleDataUpdate)
     }
   }, [refreshBusinessStats])
-
-  // Refresh statistics when changing pages
-  useEffect(() => {
-    refreshBusinessStats()
-  }, [currentPage, refreshBusinessStats])
 
   const currentPageInfo = PAGE_CONFIG[currentPage]
 
